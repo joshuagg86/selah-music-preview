@@ -26,7 +26,7 @@ export function convertRows(items, measure) {
   if(!str)continue;
   if(/^(?:escucha\b|en apple music\b|www\.|©|letra y música por|este [fﬁ]ichero|contenido en esta página|para exclusivo uso privado|comerciales\.|adoramos\.\s*todos los derechos|espero y les sea|se cuidan|p\.d\.)/i.test(str)||/https?:\/\/|[\w.-]+@[\w.-]+\.\w+/.test(str)){flush();discarded.push(str);continue;}
   if(/^tono\s*[-:]/i.test(str)||/^[e♩♪]\s*=\s*\d+/i.test(str)){metadata.push(str);continue;}
-  const h=str.match(heading);
+  const h=str.match(heading)||str.match(/^(VERSO|ESTROFA|PRE-CO(?:RO)?|CORO|PUENTE|INTRO)(?:\s+([IVX]+|\d+))?\s+(?=\S)/);
   let label=null;
   if(h){label=h[1].replace(/^pre-co$/i,'Pre-coro');if(h[2])label+=' '+h[2];label=label.charAt(0).toUpperCase()+label.slice(1).toLowerCase();let start=chars.findIndex(x=>!/\s/.test(x.c));chars=chars.slice(start+h[0].length);str=chars.map(x=>x.c).join('').trim();
    // A heading sharing a lyric row must retain the pending chords.
