@@ -8,19 +8,58 @@ const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-25
 async function identity(req,env){
  const token=req.headers.get('Authorization')?.match(/^Bearer ([^\s]+)$/)?.[1];
  if(!token||!env.FIREBASE_PROJECT)throw err(401,'Authentication required');
- try{const {payload}=await jwtVerify(token,jwks,{issuer:'https://securetoken.google.com/'+env.FIREBASE_PROJECT,audience:env.FIREBASE_PROJECT,algorithms:['RS256'],requiredClaims:['sub','iat','exp','auth_time']});if(!payload.sub||payload.sub.length>128||payload.auth_time>Date.now()/1000||payload.iat>Date.now()/1000)throw Error();return payload.sub;}catch{throw err(401,'Invalid token');}
+ try{const {payload}=await jwtVerify(token,jwks,{issuer:'https://securetoken.google.com/'+env.FIREBASE_PROJECT,audience:env.FIREBASE_PROJECT,algorithms:['RS256'],requiredClaims:['sub','iat','exp','auth_time']});if(!payload.sub||payload.sub.length>128||payload.auth_time>Date.now()/1000||payload.iat>Date.now()/1000)throw Error();return {uid:payload.sub,email:typeof payload.email==='string'&&payload.email_verified===true?payload.email.trim().toLowerCase():null};}catch{throw err(401,'Invalid token');}
 }
 async function member(env,church,uid,write=false){
  const m=await env.DB.prepare('SELECT m.role FROM members m JOIN churches c ON c.id=m.church_id WHERE m.church_id=? AND m.uid=? AND m.active=1 AND c.enabled=1').bind(church,uid).first();
  if(!m||(write&&!['owner','editor'].includes(m.role)))throw err(403,'Access denied');
- const sub=await env.DB.prepare("SELECT status,valid_until FROM subscriptions WHERE church_id=?").bind(church).first();if(!sub||!['beta','active'].includes(sub.status)||sub.valid_until<=Date.now())throw err(403,'Subscription inactive');
+ const sub=await env.DB.prepare("SELECT plan,status,valid_until FROM subscriptions WHERE church_id=?").bind(church).first();if(!sub||!['selah_music','selah_bundle'].includes(sub.plan)||!['beta','active','past_due'].includes(sub.status)||sub.valid_until+(sub.status==='beta'?0:432000000)<=Date.now())throw err(403,'Subscription inactive');
 }
 const objectKey=(c,s,v,t)=>['churches',c,'songs',s,'versions',v,t].join('/');
 async function route(req,env){
- const uid=await identity(req,env),parts=new URL(req.url).pathname.split('/').filter(Boolean);
+ const {uid,email}=await identity(req,env),parts=new URL(req.url).pathname.split('/').filter(Boolean);
+
+ const plans={selah_projection:10000,selah_music:10000,selah_bundle:15000};
+ const body=async()=>{const raw=await req.text();if(raw.length>8192)throw err(413,'Request too large');try{const x=JSON.parse(raw);if(!x||typeof x!=='object'||Array.isArray(x))throw Error();return x;}catch{throw err(400,'Invalid request');}};
+ const name=x=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=80;
+ const instruments=x=>{if(!Array.isArray(x)||x.length>20||!x.every(name))throw err(400,'Invalid instruments');return JSON.stringify([...new Set(x.map(v=>v.trim()))]);};
+ if(req.method==='POST'&&parts.join('/')==='churches/register'){
+  if(!email)throw err(403,'Verified email required');
+  const x=await body();if(!name(x.church)||!name(x.displayName)||!Object.hasOwn(plans,x.plan))throw err(400,'Invalid registration');
+  const ins=instruments(x.instruments),c=crypto.randomUUID(),now=Date.now();
+  try{await env.DB.batch([
+   env.DB.prepare('INSERT INTO churches(id,name) VALUES(?,?)').bind(c,x.church.trim()),
+   env.DB.prepare('INSERT INTO registration_requests VALUES(?,?,?)').bind(uid,c,now),
+   env.DB.prepare("INSERT INTO members(church_id,uid,role,display_name,instruments) VALUES(?,?,'owner',?,?)").bind(c,uid,x.displayName.trim(),ins),
+   env.DB.prepare("INSERT INTO subscriptions(church_id,plan,price_minor,status,valid_until,updated) VALUES(?,?,?,'expired',0,?)").bind(c,x.plan,plans[x.plan],now)
+  ]);}catch(e){if(String(e.message).includes('UNIQUE'))throw err(409,'Registration already exists');throw e;}
+  return json({churchId:c,status:'pending_activation'},201);
+ }
+ if(req.method==='POST'&&parts.length===3&&parts[0]==='churches'&&id(parts[1])&&parts[2]==='invitations'){
+  const c=parts[1],owner=await env.DB.prepare("SELECT m.uid FROM members m JOIN churches c ON c.id=m.church_id WHERE m.church_id=? AND m.uid=? AND m.role='owner' AND m.active=1 AND c.enabled=1").bind(c,uid).first();
+  if(!owner)throw err(403,'Owner required');
+  const x=await body(),recipient=typeof x.email==='string'?x.email.trim().toLowerCase():'';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)||recipient.length>254||!['editor','musician'].includes(x.role))throw err(400,'Invalid invitation');
+  const ins=instruments(x.instruments),token=crypto.randomUUID()+crypto.randomUUID(),digest=await hash(new TextEncoder().encode(token)),expires=Date.now()+7*86400000;
+  await env.DB.prepare('INSERT INTO invitations(id,church_id,token_hash,email,role,instruments,expires,created_by) VALUES(?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),c,digest,recipient,x.role,ins,expires,uid).run();
+  return json({token,expires},201);
+ }
+ if(req.method==='POST'&&parts.join('/')==='invitations/redeem'){
+  if(!email)throw err(403,'Verified email required');
+  const x=await body();if(typeof x.token!=='string'||x.token.length!==72||!name(x.displayName))throw err(400,'Invalid invitation');
+  const digest=await hash(new TextEncoder().encode(x.token)),now=Date.now();
+  const inv=await env.DB.prepare('SELECT i.* FROM invitations i JOIN churches c ON c.id=i.church_id WHERE i.token_hash=? AND i.email=? AND i.expires>? AND i.redeemed_by IS NULL AND c.enabled=1').bind(digest,email,now).first();
+  if(!inv)throw err(404,'Invitation invalid or expired');
+  const result=await env.DB.batch([
+   env.DB.prepare('UPDATE invitations SET redeemed_by=? WHERE id=? AND redeemed_by IS NULL AND expires>?').bind(uid,inv.id,now),
+   env.DB.prepare("INSERT INTO members(church_id,uid,role,display_name,instruments) SELECT church_id,?,role,?,instruments FROM invitations WHERE id=? AND redeemed_by=? ON CONFLICT(church_id,uid) DO NOTHING").bind(uid,x.displayName.trim(),inv.id,uid)
+  ]);
+  if(!result[0].meta.changes)throw err(409,'Invitation already used');
+  return json({churchId:inv.church_id});
+ }
  if(req.method==='GET'&&parts.length===1&&parts[0]==='me'){
  const result=await env.DB.prepare("SELECT c.id,c.name,m.role,m.display_name,m.instruments,s.status,s.valid_until,s.plan,s.price_minor,s.currency FROM members m JOIN churches c ON c.id=m.church_id LEFT JOIN subscriptions s ON s.church_id=c.id WHERE m.uid=? AND m.active=1 AND c.enabled=1").bind(uid).all();
- const churches=result.results.map(r=>({id:r.id,name:r.name,role:r.role,displayName:r.display_name,instruments:JSON.parse(r.instruments),subscription:{status:r.status||'expired',validUntil:r.valid_until||0,plan:r.plan,priceMinor:r.price_minor,currency:r.currency,access:['active','beta'].includes(r.status)&&r.valid_until>Date.now()}}));
+ const churches=result.results.map(r=>({id:r.id,name:r.name,role:r.role,displayName:r.display_name,instruments:JSON.parse(r.instruments),subscription:{status:r.status||'expired',validUntil:r.valid_until||0,plan:r.plan,priceMinor:r.price_minor,currency:r.currency,access:['active','beta','past_due'].includes(r.status)&&r.valid_until+(r.status==='beta'?0:432000000)>Date.now(),music:['selah_music','selah_bundle'].includes(r.plan),projection:['selah_projection','selah_bundle'].includes(r.plan)}}));
  const admin=await env.DB.prepare('SELECT active FROM platform_admins WHERE uid=? AND active=1').bind(uid).first();
  return json({uid,platformAdmin:!!admin,churches});
  }
