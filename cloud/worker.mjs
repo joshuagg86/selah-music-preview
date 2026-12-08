@@ -13,10 +13,17 @@ async function identity(req,env){
 async function member(env,church,uid,write=false){
  const m=await env.DB.prepare('SELECT m.role FROM members m JOIN churches c ON c.id=m.church_id WHERE m.church_id=? AND m.uid=? AND m.active=1 AND c.enabled=1').bind(church,uid).first();
  if(!m||(write&&!['owner','editor'].includes(m.role)))throw err(403,'Access denied');
+ const sub=await env.DB.prepare("SELECT status,valid_until FROM subscriptions WHERE church_id=?").bind(church).first();if(!sub||!['beta','active'].includes(sub.status)||sub.valid_until<=Date.now())throw err(403,'Subscription inactive');
 }
 const objectKey=(c,s,v,t)=>['churches',c,'songs',s,'versions',v,t].join('/');
 async function route(req,env){
  const uid=await identity(req,env),parts=new URL(req.url).pathname.split('/').filter(Boolean);
+ if(req.method==='GET'&&parts.length===1&&parts[0]==='me'){
+ const result=await env.DB.prepare("SELECT c.id,c.name,m.role,m.display_name,m.instruments,s.status,s.valid_until,s.plan,s.price_minor,s.currency FROM members m JOIN churches c ON c.id=m.church_id LEFT JOIN subscriptions s ON s.church_id=c.id WHERE m.uid=? AND m.active=1 AND c.enabled=1").bind(uid).all();
+ const churches=result.results.map(r=>({id:r.id,name:r.name,role:r.role,displayName:r.display_name,instruments:JSON.parse(r.instruments),subscription:{status:r.status||'expired',validUntil:r.valid_until||0,plan:r.plan,priceMinor:r.price_minor,currency:r.currency,access:['active','beta'].includes(r.status)&&r.valid_until>Date.now()}}));
+ const admin=await env.DB.prepare('SELECT active FROM platform_admins WHERE uid=? AND active=1').bind(uid).first();
+ return json({uid,platformAdmin:!!admin,churches});
+ }
  const [root,c,collection,s,action,v,t]=parts;
  if(root!=='churches'||collection!=='songs'||!id(c)||!id(s)||parts.length>7)throw err(404,'Not found');
  const method=req.method,write=method!=='GET';
