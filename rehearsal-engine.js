@@ -15,9 +15,9 @@
             this.master.connect(this.context.destination);
         }
         setBuffers(buffers) {
-            if (![4, 6].includes(buffers.length) || !buffers[0]?.length || buffers.some(buffer =>
-                buffer.length !== buffers[0].length || buffer.sampleRate !== buffers[0].sampleRate)) {
-                throw new Error('Las pistas no tienen la misma duración. Vuelve a procesar el audio.');
+            if (!buffers.length || !buffers[0]?.length || buffers.some(buffer =>
+                buffer.sampleRate !== buffers[0].sampleRate || !buffer.length)) {
+                throw new Error('No se pudieron preparar pistas de audio compatibles.');
             }
             this.pause();
             this.channels.forEach(channel => channel.disconnect());
@@ -29,7 +29,7 @@
             });
             this.offset = 0;
         }
-        get duration() { return this.buffers[0]?.duration || 0; }
+        get duration() { return this.buffers.reduce((max,b)=>Math.max(max,b.duration),0); }
         get position() {
             return Math.min(this.duration, this.playing
                 ? this.offset + Math.max(0, this.context.currentTime - this.startedAt) : this.offset);
@@ -43,7 +43,7 @@
                 const source = this.context.createBufferSource();
                 source.buffer = buffer;
                 source.connect(this.channels[index]);
-                source.start(when, this.offset);
+                if (this.offset < buffer.duration) source.start(when, this.offset);
                 return source;
             });
             this.startedAt = when;
