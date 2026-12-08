@@ -1,3 +1,4 @@
+import {createCatalogMutations} from './catalog-mutations.mjs';
 import {mapPlatformCatalog} from './catalog-reader.mjs';
 import {createOfflineBridge} from './offline-bridge.mjs';
 import {collectCatalog,saveSnapshot} from './catalog-cache.mjs';
@@ -6,9 +7,9 @@ import {ChurchCatalog} from './catalog-client.mjs';
 import {MusicAccount} from './music-account.mjs';
 const $=id=>document.getElementById(id),status=s=>{$('status').textContent=s};
 const local=['localhost','127.0.0.1'].includes(location.hostname);
-let workspaceData=null;
-function closeWorkspace(){workspaceData=null;const frame=$('workspaceFrame');try{frame.contentWindow?.selahWorkspaceLock?.('Sesión cerrada');}catch{}$('workspace').hidden=true;$('workspaceOpen').hidden=true;}
-function offerWorkspace(data){workspaceData={...data,songs:mapPlatformCatalog(data.songs)};$('workspaceOpen').hidden=false;}
+let workspaceData=null,workspaceGeneration=0;
+function closeWorkspace(){workspaceGeneration++;workspaceData=null;const frame=$('workspaceFrame');try{frame.contentWindow?.selahWorkspaceLock?.('Sesión cerrada');}catch{}$('workspace').hidden=true;$('workspaceOpen').hidden=true;}
+function offerWorkspace(data){workspaceGeneration++;workspaceData={...data,songs:mapPlatformCatalog(data.songs)};$('workspaceOpen').hidden=false;}
 function mountWorkspace(){if(!workspaceData)return;const frame=$('workspaceFrame');$('workspace').hidden=false;if(frame.contentWindow?.selahWorkspaceMount)frame.contentWindow.selahWorkspaceMount(workspaceData);else{frame.onload=()=>{if(workspaceData)frame.contentWindow?.selahWorkspaceMount?.(workspaceData);};frame.src='../platform-workspace.html';} $('workspace').scrollIntoView({block:'start'});}
 $('workspaceOpen').onclick=mountWorkspace;
 $('workspaceClose').onclick=()=>{try{$('workspaceFrame').contentWindow?.selahWorkspaceLock?.('Vuelve a abrir el catálogo.');}catch{}$('workspace').hidden=true;};
@@ -24,6 +25,26 @@ else try{
  const adapter=new MusicAccount({auth,observe:A.onAuthStateChanged,call:async(n,d)=>(await F.httpsCallable(functions,n)(d)).data});
  const catalog=new ChurchCatalog(adapter);
  const offline=createOfflineBridge({adapter,auth});
+ const mutationContext=()=>{const p=adapter.selected,w=workspaceData,u=auth.currentUser;if(!w||!p||!u?.emailVerified||w.uid!==u.uid||w.churchId!==p.churchId)return null;return {uid:u.uid,churchId:p.churchId,role:p.role,offline:w.offline||navigator.onLine===false,epoch,workspaceGeneration,profile:p};};
+ const mutationAlive=p=>epoch===p.epoch&&workspaceGeneration===p.workspaceGeneration&&auth.currentUser?.uid===p.uid&&adapter.selected===p.profile&&navigator.onLine!==false;
+ const mutations=createCatalogMutations({catalog,context:mutationContext,isAlive:mutationAlive});
+ window.selahWorkspaceMutate=async(action,request)=>{
+ const ctx=mutationContext();if(!ctx)throw Error('La sesión cambió');
+ // Check current account authorization again before any write; callable enforces server-side role and revision.
+ const verified=await adapter.request('churchProfileV1',{churchId:ctx.churchId});
+ if(!mutationAlive(ctx)||verified.churchId!==ctx.churchId||verified.music!==true||!['owner','editor'].includes(verified.role))throw Error('Permisos actualizados. Vuelve a iniciar sesión.');
+ const result=await mutations.mutate(action,request);
+ if(!mutationAlive(ctx))throw Error('La sesión cambió');
+ if(result.refreshError){offline.invalidate();closeWorkspace();status('Cambio guardado. No se pudo actualizar el catálogo. Selecciona de nuevo tu iglesia.');return {committed:true,refreshError:result.refreshError};}
+ workspaceData={...workspaceData,songs:result.songs};
+ // Remove stale offline authorization before renewing after a write.
+ offline.invalidate();
+ try{await saveSnapshot(ctx.uid,ctx.churchId,result.rows);if(mutationAlive(ctx)&&offline.configured)await offline.renew(result.rows);}catch{}
+ if(!mutationAlive(ctx))throw Error('La sesión cambió');
+ offlineButton();
+ return {committed:true,songs:result.songs,result:result.result};
+ };
+
  let offlineView=false;
  function offlineButton(){const b=$('offlineOpen');b.hidden=!offline.configured;b.disabled=navigator.onLine!==false||!offline.hasLocal()||!auth.currentUser?.emailVerified;}
  async function showOffline(){
