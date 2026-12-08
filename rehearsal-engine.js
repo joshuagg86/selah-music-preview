@@ -7,6 +7,7 @@
             this.buffers = [];
             this.sources = [];
             this.channels = [];
+            this.meters = [];
             this.offset = 0;
             this.startedAt = 0;
             this.playing = false;
@@ -21,10 +22,16 @@
             }
             this.pause();
             this.channels.forEach(channel => channel.disconnect());
+            this.meters.forEach(m => m.disconnect());
+            this.meters = [];
             this.buffers = buffers;
             this.channels = buffers.map(() => {
                 const gain = this.context.createGain();
-                gain.connect(this.master);
+                const meter = this.context.createAnalyser();
+                meter.fftSize = 256;
+                gain.connect(meter);
+                meter.connect(this.master);
+                this.meters.push(meter);
                 return gain;
             });
             this.offset = 0;
@@ -60,6 +67,16 @@
             this.pause();
             this.offset = Math.max(0, Math.min(this.duration, position));
             if (wasPlaying && this.offset < this.duration) await this.play();
+        }
+        channelLevels() {
+            if (!this.playing) return this.meters.map(() => 0);
+            const data = new Float32Array(256);
+            return this.meters.map(m => {
+                m.getFloatTimeDomainData(data);
+                let peak = 0;
+                for (const value of data) peak = Math.max(peak, Math.abs(value));
+                return Math.max(0, Math.min(1, (20 * Math.log10(Math.max(peak, 0.00001)) + 60) / 60));
+            });
         }
         setMasterVolume(percent) {
             const gain = this.master.gain, now = this.context.currentTime;
