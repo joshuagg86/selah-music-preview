@@ -1,3 +1,5 @@
+import {collectCatalog,saveSnapshot} from './catalog-cache.mjs';
+import {songEditor} from './song-editor.mjs';
 import {ChurchCatalog} from './catalog-client.mjs';
 import {MusicAccount} from './music-account.mjs';
 const $=id=>document.getElementById(id),status=s=>{$('status').textContent=s};
@@ -12,8 +14,19 @@ else try{
  const adapter=new MusicAccount({auth,observe:A.onAuthStateChanged,call:async(n,d)=>(await F.httpsCallable(functions,n)(d)).data});
  const catalog=new ChurchCatalog(adapter);
  let epoch=0;
- async function showCatalog(n){const holder=document.createElement('section');$('profile').append(holder);const h=document.createElement('h2');h.textContent='Biblioteca de tu iglesia';holder.append(h);const list=document.createElement('div');holder.append(list);let cursor=null;const more=document.createElement('button');more.textContent='Cargar más';more.hidden=true;holder.append(more);async function load(){more.disabled=true;try{const data=await catalog.list(cursor);if(n!==epoch)return;for(const song of data.songs){const d=document.createElement('details'),t=document.createElement('summary'),p=document.createElement('pre');t.textContent=song.title+(song.artist?' · '+song.artist:'');p.textContent=[song.key,song.bpm?'BPM '+song.bpm:'',song.meter].filter(Boolean).join(' · ')+'\n\n'+song.chordPro;p.style.whiteSpace='pre-wrap';d.append(t,p);list.append(d);}cursor=data.cursor;more.hidden=!cursor;if(!list.children.length&&!cursor)list.textContent='No hay canciones en esta iglesia.';}catch(e){if(n===epoch){holder.replaceChildren();holder.textContent='No se pudo consultar la biblioteca: '+e.message;}}finally{more.disabled=false;}}more.onclick=load;await load();}
-
+ async function showCatalog(n){
+ const holder=document.createElement('section');$('profile').append(holder);
+ const p=adapter.selected,uid=auth.currentUser.uid,canEdit=['owner','editor'].includes(p.role);
+ const alive=()=>n===epoch&&auth.currentUser?.uid===uid&&adapter.selected===p;
+ async function draw(){holder.replaceChildren();const h=document.createElement('h2');h.textContent='Biblioteca de tu iglesia';holder.append(h);const msg=document.createElement('p');msg.textContent='Sincronizando repertorio…';holder.append(msg);
+ try{const songs=await collectCatalog(catalog);if(!alive())return;try{await saveSnapshot(uid,p.churchId,songs);if(!alive())return;msg.textContent=songs.length+' canciones · copia local actualizada (licencia offline pendiente)';}catch{msg.textContent=songs.length+' canciones · no se pudo guardar copia local';}
+ const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;};
+ function edit(song){if(!alive())return;songEditor(holder,{song,save:async(data,id,revision)=>{if(!alive())throw Error('La sesión cambió');await catalog.save(data,id,revision);if(alive())await draw();},cancel:draw});}
+ if(canEdit)holder.append(button('Nueva canción',()=>edit(null)));
+ for(const song of songs){const d=document.createElement('details'),t=document.createElement('summary'),body=document.createElement('pre');t.textContent=song.title+(song.artist?' · '+song.artist:'');body.textContent=[song.key,song.bpm?'BPM '+song.bpm:'',song.meter].filter(Boolean).join(' · ')+'\n\n'+song.chordPro;body.style.whiteSpace='pre-wrap';d.append(t,body);if(canEdit){d.append(button('Editar',()=>edit(song)),button('Eliminar',async()=>{if(!alive()||!confirm('¿Eliminar esta canción del repertorio de tu iglesia?'))return;try{await catalog.remove(song.id,song.revision);if(alive())await draw();}catch(e){if(alive())msg.textContent=e.message;}}));}holder.append(d);}
+ }catch(e){if(alive())msg.textContent='No se pudo consultar la biblioteca: '+e.message;}}
+ await draw();
+}
  async function choose(){const n=++epoch,c=$('church').value;catalog.clear();$('profile').replaceChildren();$('profile').hidden=true;if(!c)return; $('choose').disabled=true;status('Verificando licencia…');try{const p=await adapter.select(c);if(n!==epoch)return;field('Iglesia',p.name);field('Usuario',p.displayName);field('Permisos',({owner:'Propietario',editor:'Editor',musician:'Músico'})[p.role]);field('Instrumentos',p.instruments.join(', ')||'Sin instrumentos asignados');field('Plan',p.plan||'Sin plan');field('Licencia','Acceso a SELAH Music autorizado');$('profile').hidden=false;status('Cuenta verificada. Consultando biblioteca…');await showCatalog(n);if(n===epoch)status('Cuenta verificada. Repertorio de prueba.');}catch(e){if(n===epoch)status(e.message);}finally{if(n===epoch)$('choose').disabled=false;}}
  $('login').onsubmit=async e=>{e.preventDefault();const b=$('login').querySelector('button');b.disabled=true;const password=$('password').value;$('password').value='';try{await A.signInWithEmailAndPassword(auth,$('email').value,password);}catch(e){status(e.message);}finally{b.disabled=false;}};
  $('logout').onclick=async()=>{++epoch;catalog.clear();clear();await A.signOut(auth);};$('choose').onclick=choose;$('church').onchange=choose;
