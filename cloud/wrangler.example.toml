@@ -1,0 +1,18 @@
+# Copy to wrangler.toml ONLY after explicit approval and provisioning.
+name = "selah-music-staging"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT = "REPLACE_WITH_ISOLATED_PROJECT"
+ALLOWED_ORIGIN = "https://joshuagg86.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "selah-staging"
+database_id = "REPLACE_WITH_STAGING_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "selah-staging-private"
