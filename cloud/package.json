@@ -1,0 +1,11 @@
+{
+  "name": "selah-music-staging",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check worker.mjs && node --check shared-audio-client.mjs"
+  },
+  "dependencies": {
+    "jose": "^6.0.0"
+  }
+}
