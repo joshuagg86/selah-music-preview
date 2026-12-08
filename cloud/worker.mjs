@@ -24,6 +24,11 @@ async function route(req,env){
  const admin=await env.DB.prepare('SELECT active FROM platform_admins WHERE uid=? AND active=1').bind(uid).first();
  return json({uid,platformAdmin:!!admin,churches});
  }
+ if(req.method==='GET'&&parts.length===3&&parts[0]==='churches'&&id(parts[1])&&parts[2]==='songs'){
+  await member(env,parts[1],uid);
+  const rows=await env.DB.prepare('SELECT id,title,active_version FROM songs WHERE church_id=? ORDER BY title').bind(parts[1]).all();
+  return json({songs:rows.results.map(r=>({id:r.id,title:r.title,hasMultitrack:!!r.active_version}))});
+ }
  const [root,c,collection,s,action,v,t]=parts;
  if(root!=='churches'||collection!=='songs'||!id(c)||!id(s)||parts.length>7)throw err(404,'Not found');
  const method=req.method,write=method!=='GET';
