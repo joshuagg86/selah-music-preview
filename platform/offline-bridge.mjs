@@ -17,7 +17,7 @@ export function createOfflineBridge({adapter,auth,clock=Date.now}){
    if(!alive())throw Error('La cuenta cambió');
    const lease=await session.renew({scope,profile,token:result.token,songs});
    if(!alive())throw Error('La cuenta cambió');
-   localStorage.setItem(ACTIVE,JSON.stringify({scope,churchName:profile.name}));
+   localStorage.setItem(ACTIVE,JSON.stringify({scope,churchName:profile.name,instruments:profile.instruments}));
    return lease;
  }
  async function open(){
@@ -27,7 +27,7 @@ export function createOfflineBridge({adapter,auth,clock=Date.now}){
    if(!active||!uid||!auth.currentUser.emailVerified||uid!==active.scope?.uid||active.scope.deviceId!==device())throw Error('No hay una sesión local verificada para esta cuenta');
    const n=++generation,result=await session.open({scope:active.scope,networkUnavailable:true});
    if(n!==generation||auth.currentUser?.uid!==uid)throw Error('La sesión cambió');
-   return {...result,churchName:active.churchName};
+   return {...result,churchName:active.churchName,instruments:Array.isArray(active.instruments)?active.instruments.filter(x=>typeof x==='string'):[]};
  }
  async function revoke(){const active=readActive();invalidate();if(active?.scope)await session.revoke(active.scope);}
  return {configured:local&&!!offlinePublicKey,renew,open,revoke,invalidate,hasLocal:()=>!!readActive()};
