@@ -1,3 +1,4 @@
+import {createNoticeClient} from './notice-client.mjs';
 import {ChurchServices} from './services-client.mjs';
 import {SharedAudioClient} from '../cloud/shared-audio-client.mjs';
 import {audioEndpoint} from './audio-config.mjs';
@@ -31,6 +32,14 @@ else try{
  const mutationContext=()=>{const p=adapter.selected,w=workspaceData,u=auth.currentUser;if(!w||!p||!u?.emailVerified||w.uid!==u.uid||w.churchId!==p.churchId)return null;return {uid:u.uid,churchId:p.churchId,role:p.role,offline:w.offline||navigator.onLine===false,epoch,workspaceGeneration,profile:p};};
  const mutationAlive=p=>epoch===p.epoch&&workspaceGeneration===p.workspaceGeneration&&auth.currentUser?.uid===p.uid&&adapter.selected===p.profile&&navigator.onLine!==false;
  const mutations=createCatalogMutations({catalog,context:mutationContext,isAlive:mutationAlive});
+ const notices=createNoticeClient({account:adapter,context:mutationContext,alive:mutationAlive});
+ window.selahWorkspaceNotices=async(action,ids=[])=>{
+ if(action==='list')return notices.list();
+ if(action==='mark')return notices.mark(ids);
+ if(action==='status')return notices.status();
+ throw Error('FCM todavía no está configurado');
+ };
+
  let serviceBusy=false;
  window.selahWorkspaceServices=async(action,request={})=>{
  const ctx=mutationContext();if(!ctx||ctx.offline||!mutationAlive(ctx))throw Error('Servicios disponibles en línea');
