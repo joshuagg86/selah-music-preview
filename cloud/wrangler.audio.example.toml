@@ -1,0 +1,19 @@
+# Local staging only, not for deployment. Enable after testing the actual emulators.
+name = "selah-music-audio-staging"
+main = "audio-worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+[vars]
+ENABLE_AUDIO = "false"
+LOCAL_EMULATOR = "true"
+PLATFORM_FUNCTIONS_BASE = "http://127.0.0.1:5001/demo-selah-staging/us-central1"
+ALLOWED_ORIGIN = "http://localhost:8080"
+[[d1_databases]]
+binding = "DB"
+database_name = "selah-audio-staging"
+database_id = "REPLACE_WITH_LOCAL_DATABASE_ID"
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "selah-audio-staging-private"
+[triggers]
+crons = ["0 * * * *"]
