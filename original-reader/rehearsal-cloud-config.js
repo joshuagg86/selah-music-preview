@@ -1,0 +1,1 @@
+window.REHEARSAL_CLOUD={enabled:false};

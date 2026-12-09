@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SELAH Music · lector original</title>
+    
+    <meta name="theme-color" content="#1b355b">
+    <link rel="apple-touch-icon" href="icono.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="index-style.css">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="ux.css">
+    <link rel="stylesheet" href="reader.css">
+    <link rel="stylesheet" href="rehearsal-mixer.css">
+    <link rel="stylesheet" href="app-mobile-theme.css">
+    <link rel="stylesheet" href="app-mobile-shell.css">
+    <link rel="stylesheet" href="offline-lyrics.css">
+    <link rel="stylesheet" href="offline-audio-ui.css">
+    <link rel="stylesheet" href="mobile-reader-compact.css">
+    <link rel="stylesheet" href="mobile-music-bar.css">
+    <link rel="stylesheet" href="premium-v21.css">
+    <link rel="stylesheet" href="blue-premium.css">
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    
+    
+    
+    
+</head>
+<body>
+    <div id="splashScreen" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 10000; display: none; flex-direction: column; justify-content: center; align-items: center; overflow: hidden;">
+        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
+            <img src="https://raw.githubusercontent.com/joshuagg86/alabanza/2f5a5b98e45128b9165bc40e2ef3d7237979f255/logo.png" id="splashLogo" alt="Logo" style="height: 100px; width: auto; opacity: 0; transform: scale(0.8); margin-bottom: 30px;">
+            <div style="height: 50px; display: flex; align-items: center; justify-content: center;">
+                <div id="splashLoader" style="width: 40px; height: 40px; border: 3px solid rgba(37, 99, 235, 0.2); border-top-color: #2563eb; border-radius: 50%; animation: spin 1s linear infinite; opacity: 0;"></div>
+            </div>
+        </div>
+    </div>
+    <style>
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .animate-splash { animation: fadeInUp 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+    </style>
+
+    <div id="modalCambioRol" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 5000; display: none; justify-content: center; align-items: center;">
+        <div class="login-card" style="position: relative; border: 1px solid var(--primary-glow);">
+            <button onclick="document.getElementById('modalCambioRol').style.display='none'" style="position: absolute; top: 15px; right: 15px; background: transparent; border: none; color: #666; cursor: pointer; font-size: 18px;"><i class="fas fa-times"></i></button>
+            <h2 style="margin:0 0 10px 0; color:white; font-size: 20px;">Cambiar Instrumento</h2>
+            <div class="role-grid">
+                <div class="role-option" onclick="guardarNuevoRol('bateria')"><i class="fas fa-drum fa-2x"></i><br>Batería</div>
+                <div class="role-option" onclick="guardarNuevoRol('voz')"><i class="fas fa-microphone fa-2x"></i><br>Voz</div>
+                <div class="role-option" onclick="guardarNuevoRol('guitarra')"><i class="fas fa-guitar fa-2x"></i><br>Guitarra</div>
+                <div class="role-option" onclick="guardarNuevoRol('teclado')"><i class="fas fa-keyboard fa-2x"></i><br>Teclado</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loginModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #0f051a 0%, #000000 50%, #0f051a 100%); z-index: 9999; display: flex; justify-content: center; align-items: center; opacity: 1 !important;">
+        <div class="login-card" style="opacity: 1 !important; transform: none !important;">
+            <img src="https://raw.githubusercontent.com/joshuagg86/alabanza/2f5a5b98e45128b9165bc40e2ef3d7237979f255/logo.png" alt="Logo" style="height: 70px; margin-bottom: 15px;">
+            <h2 id="authTitle" style="margin:0; font-size:28px; color:white; font-weight: 700;">Playlist Music</h2>
+            <input type="email" id="txtEmail" aria-label="Correo electrónico" autocomplete="username" inputmode="email" placeholder="Correo electrónico" style="margin-top:25px; background:#0a0a0c; border:1px solid #333; padding:15px; width:100%; color:white; border-radius:12px; outline:none;">
+            <div class="pass-wrapper">
+                <input type="password" id="txtPassword" aria-label="Contraseña" autocomplete="current-password" placeholder="Contraseña" style="background:#0a0a0c; border:1px solid #333; padding:15px; width:100%; color:white; border-radius:12px; outline:none;">
+                <button type="button" class="toggle-pass" onclick="togglePasswordVisibility()" aria-label="Mostrar contraseña" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
+            </div>
+            <div id="roleSelectorContainer" style="display: none;">
+                <p style="color:#444; font-size:12px; font-weight:700; text-transform:uppercase; margin-top:25px;">Selecciona tu Rol</p>
+                <div class="role-grid">
+                    <div class="role-option" onclick="selectRolTemp('bateria', this)"><i class="fas fa-drum fa-2x"></i><br>Batería</div>
+                    <div class="role-option" onclick="selectRolTemp('voz', this)"><i class="fas fa-microphone fa-2x"></i><br>Voz</div>
+                    <div class="role-option" onclick="selectRolTemp('guitarra', this)"><i class="fas fa-guitar fa-2x"></i><br>Guitarra</div>
+                    <div class="role-option" onclick="selectRolTemp('teclado', this)"><i class="fas fa-keyboard fa-2x"></i><br>Teclado</div>
+                </div>
+            </div>
+            <div id="loginError" role="alert" style="color: #ef4444; margin-top: 15px; font-size: 13px; display: none;"></div>
+            <button id="btnMainAuth" onclick="procesarAutenticacion()" style="width:100%; padding:18px; margin-top:25px; border-radius:16px; border:none; background: linear-gradient(135deg, #2563eb, #1d4ed8); color:white; font-weight:700; cursor:pointer; transition: 0.3s; letter-spacing: 1px;">ENTRAR</button>
+            <button id="btnToggleAuth" onclick="alternarModo()" style="background:transparent; border:none; color:#666; margin-top:20px; cursor:pointer; font-size:13px; text-decoration: underline;">¿No tienes cuenta? Regístrate</button>
+        </div>
+    </div>
+
+    <div id="customModal" class="custom-modal-overlay">
+        <div class="custom-modal-box">
+            <div id="modalIcon" class="modal-icon">👋</div>
+            <div id="modalTitle" class="modal-title">Título</div>
+            <div id="modalText" class="modal-text">Mensaje aquí</div>
+            <input type="text" id="modalInput" class="modal-input-field" style="display:none;" autocomplete="off">
+            <div id="modalOptions" style="display:none; text-align:left; margin-bottom:20px; padding:0 10px;">
+                <label style="color:#ccc; font-size:14px; display:flex; align-items:center; gap:10px; cursor:pointer;">
+                    <input type="checkbox" id="chkNoteBottom" style="width:18px; height:18px; accent-color:#2563eb;">
+                    Mostrar nota debajo del texto
+                </label>
+            </div>
+            <div class="modal-actions">
+                <button id="btnModalCancel" class="btn-modal cancel">Cancelar</button>
+                <button id="btnModalConfirm" class="btn-modal confirm">Aceptar</button>
+            </div>
+        </div>
+    </div>
+    <div id="modalRol" class="custom-modal-overlay">
+        <div class="custom-modal-box">
+            <div class="modal-icon">📅</div>
+            <div class="modal-title">Programar Servicio</div>
+            <div style="text-align: left; margin-top: 15px;">
+                <label style="font-size: 11px; color: #666; font-weight: 800;">FECHA</label>
+                <input type="date" id="inputRolFecha" class="modal-input-field" onchange="actualizarDiaRol()" aria-describedby="rolDayHint">
+                
+                <p id="rolDayHint" class="rhythm-help" role="status">Selecciona una fecha; el día del servicio se detectará automáticamente.</p>
+                <label style="font-size: 11px; color: #666; font-weight: 800;">DIRECCIÓN DE ALABANZA</label>
+                <select id="inputRolDirUser" class="modal-input-field" style="background: #0a0a0c; color: white; border: 1px solid #333; padding: 10px; border-radius: 8px; width: 100%; outline: none; margin-bottom: 15px;">
+                    <option value="">Selecciona un líder...</option>
+                </select>
+
+                <label style="font-size: 11px; color: #666; font-weight: 800;">MODALIDAD DEL EQUIPO</label>
+                <div class="tabs-wrapper" style="background: #131316; padding: 3px; border-radius: 10px; display: flex; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05);">
+                    <button type="button" id="btnModeVoces" class="tab-btn active" style="font-size: 12px; padding: 6px;" onclick="cambiarModalidadServicio('voces')">Por Voces</button>
+                    <button type="button" id="btnModeCompleto" class="tab-btn" style="font-size: 12px; padding: 6px;" onclick="cambiarModalidadServicio('completo')">Grupo Completo</button>
+                </div>
+
+                <div id="contenedorCamposCoros">
+                    <label style="font-size: 11px; color: #666; font-weight: 800;">CORO 1</label>
+                    <input type="text" id="inputRolC1" class="modal-input-field" placeholder="Voz 1">
+                    <label style="font-size: 11px; color: #666; font-weight: 800;">CORO 2</label>
+                    <input type="text" id="inputRolC2" class="modal-input-field" placeholder="Voz 2">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button onclick="cerrarModalRol()" class="btn-modal cancel">Cancelar</button>
+                <button onclick="guardarNuevoRolFirebase()" class="btn-modal confirm">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div id="viewList">
+            <div class="connection-status" data-connection-status role="status">Preparando disponibilidad…</div>
+            <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; position: relative; min-height: 50px;">
+                <div class="logo-container" style="display: flex; align-items: center; z-index: 10;">
+                    <img src="https://raw.githubusercontent.com/joshuagg86/alabanza/2f5a5b98e45128b9165bc40e2ef3d7237979f255/logo.png" alt="Logo" style="height: 45px; width: auto; object-fit: contain;">
+                </div>
+                <div style="position: absolute; left: 50%; transform: translateX(-50%); font-weight: 700; font-size: 20px; color: white; letter-spacing: -0.5px; white-space: nowrap;"></div>
+                <div style="display: flex; align-items: center; gap: 15px; z-index: 10;">
+                    <button id="btnAdmin" aria-label="Agregar y editar canciones" title="Agregar y editar canciones" onclick="location.href='admin.html'" class="btn-studio-glow" style="display: none;">
+                        <i class="fas fa-wand-magic-sparkles"></i>
+                    </button>
+                    <div id="syncIndicator" title="Estado de Sincronización" style="font-size: 16px; color: #666; transition: 0.3s; margin-right: 5px;">
+                        <i class="fas fa-cloud"></i>
+                    </div>
+                    <div class="user-badge" onclick="mostrarSelectorRol()" style="display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.05); padding: 6px 14px; border-radius: 50px; font-size: 13px; border: 1px solid var(--glass-border); cursor: pointer; transition: 0.2s;">
+                        <span id="displayUserBadge"><i class="fas fa-user"></i> ...</span>
+                    </div>
+                    <button class="icon-btn danger" onclick="cerrarSesion()" aria-label="Cerrar sesión" style="color:#ef4444;"><i class="fas fa-power-off" aria-hidden="true"></i></button>
+                </div>
+            </header>
+
+            <div class="tabs-wrapper" style="background: #131316; border: 1px solid var(--glass-border); padding: 5px; border-radius: 16px; display: flex; margin-bottom: 25px;">
+                <button id="tabHome" class="tab-btn active" onclick="cambiarTab('home')">Inicio</button>
+                <button id="tabAll" class="tab-btn" onclick="cambiarTab('all')">Repertorio</button>
+                <button id="tabPlaylist" class="tab-btn" onclick="cambiarTab('playlist')">Domingo</button>
+                <button id="tabWednesday" class="tab-btn" onclick="cambiarTab('wednesday')">Miércoles</button>
+                <button id="tabRol" class="tab-btn" onclick="cambiarTab('rol')">Rol</button>
+                <button id="tabPads" class="tab-btn" type="button">Pads</button>
+                <button id="tabDownloads" class="tab-btn" onclick="window.AlabanzaAudioOfflineUI?.showDownloads()">Descargas</button>
+            </div>
+
+            <!-- === PANEL DE BIENVENIDA PREMIUM (DASHBOARD CON ESPACIADO) === -->
+            <div id="viewDashboard" style="display: flex; flex-direction: column; height: calc(100vh - 210px); box-sizing: border-box; margin-bottom: 20px;">
+                
+                <!-- 1. TARJETA DEL VERSÍCULO DIARIO -->
+                <div class="card" style="flex: 1; min-height: 0; background: linear-gradient(135deg, rgba(37, 99, 235, 0.12) 0%, rgba(15, 15, 20, 0.6) 100%) !important; border: 1px solid rgba(37, 99, 235, 0.25) !important; padding: 18px !important; border-radius: 18px !important; display: flex; flex-direction: column; justify-content: center; position: relative; box-shadow: inset 0 1px 1px rgba(255,255,255,0.05); margin: 0 0 12px 0 !important;">
+                    <div style="display: flex; align-items: center; gap: 6px; color: #7dd3fc; font-weight: 800; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px;">
+                        <i class="fas fa-quote-left" style="font-size: 10px;"></i> Versículo del Día
+                    </div>
+                    <p id="dashVersiculoTexto" style="font-family: 'Outfit', sans-serif; font-style: italic; font-size: 14px; font-weight: 300; margin: 4px 0; color: #f1f5f9; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
+                        "Cargando palabra del día..."
+                    </p>
+                    <span id="dashVersiculoCita" style="color: #38bdf8; font-size: 12px; font-weight: 700; margin-top: 4px; display: block; letter-spacing: 0.5px;"></span>
+                </div>
+
+                <!-- 2. PRÓXIMOS SERVICIOS -->
+                <div class="card" style="flex: 1.2; min-height: 0; background: rgba(18, 18, 24, 0.7) !important; border: 1px solid rgba(255, 255, 255, 0.05) !important; padding: 18px !important; border-radius: 18px !important; display: flex; flex-direction: column; justify-content: center; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37); margin: 0 0 12px 0 !important;">
+                    <div style="color: #94a3b8; font-weight: 800; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+                        <i class="far fa-calendar-alt" style="color: var(--primary-glow);"></i> PRÓXIMOS SERVICIOS
+                    </div>
+                    <div id="dashMisFechasContainer" style="display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding-right: 2px;">
+                        <p style="color: #4b5563; font-size: 13px; text-align: center; margin: 0;">Cargando cronograma...</p>
+                    </div>
+                </div>
+
+                <!-- 3. DETALLE REPERTORIO DEL DOMINGO -->
+                <div class="card" style="flex: 1.6; min-height: 0; background: linear-gradient(180deg, rgba(37, 99, 235, 0.05) 0%, rgba(10, 10, 14, 0.8) 100%) !important; border: 1px solid rgba(37, 99, 235, 0.2) !important; padding: 18px !important; border-radius: 18px !important; display: flex; flex-direction: column; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5); margin: 0 !important;">
+                    <div style="color: #60a5fa; font-weight: 800; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-bolt"></i> CANCIONES DEL SERVICIO
+                        <select id="dashServiceDay" aria-label="Día del repertorio de inicio" onchange="renderizarDashboard()"><option value="domingo">Domingo</option><option value="miercoles">Miércoles</option></select>
+                    </div>
+                    
+                    <div id="dashCancionesLista" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; margin-bottom: 12px;">
+                        <!-- Se llena dinámicamente -->
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
+                        <span id="dashPlaylistCount" style="font-size: 12px; color: #64748b; font-weight: 500; letter-spacing: 0.3px;">0 canciones</span>
+                        <button onclick="abrirPlaylistDashboard()" style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); color: white; padding: 8px 16px; border-radius: 10px; font-size: 12px; font-weight: 700; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(29, 78, 216, 0.3); transition: 0.2s;">
+                            Ver Playlist <i class="fas fa-chevron-right" style="font-size: 9px;"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <section id="serviceRoleSummary" class="service-role-summary" hidden aria-label="Próximo servicio"></section>
+            <div id="playlistDestination" class="playlist-destination" hidden>
+                <label for="playlistDayTarget">Añadir canciones a</label>
+                <select id="playlistDayTarget" onchange="seleccionarServicio(this.value)"><option value="domingo">Domingo</option><option value="miercoles">Miércoles</option></select>
+            </div>
+            <div class="search-container">
+                <i class="fas fa-search search-icon"></i>
+                <input type="text" id="searchInput" aria-label="Buscar por canción o artista" placeholder="Buscar canción o artista…" oninput="renderizarLista()">
+            </div>
+
+            <p id="searchSummary" role="status" class="search-summary" hidden></p>
+            <ul id="songList" class="song-list" style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px;">
+                <div style="text-align:center; padding:60px; color:#444;"><i class="fas fa-circle-notch fa-spin fa-2x"></i></div>
+            </ul>
+            <div id="viewRolContent" style="display: none; margin-top: 20px; padding-bottom: 100px;">
+                <button id="btnNuevoRol" class="btn btn-primary" style="display:none; width:100%; margin-bottom:20px;" onclick="abrirModalNuevoRol()">
+                    <i class="fas fa-plus"></i> Programar servicio
+                </button>
+                
+                <div class="role-day-filters" aria-label="Filtrar roles por día">
+                    <button class="active" data-dia="todos" onclick="filtrarRoles('todos')">Todos</button>
+                    <button data-dia="domingo" onclick="filtrarRoles('domingo')">Domingo</button>
+                    <button data-dia="miercoles" onclick="filtrarRoles('miercoles')">Miércoles</button>
+                    <button data-dia="otro" onclick="filtrarRoles('otro')">Otros días</button>
+                </div>
+                <div id="rolListaContainer">
+                    </div>
+            </div>
+        </div>
+
+        <div id="viewSong" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 50; flex-direction: column; overflow: hidden;">
+            
+            <div class="sticky-player-header">    
+                <div class="header-row-top">
+                    <div class="reader-heading"><span class="reader-eyebrow">Guía musical</span><h2 id="viewTitle">Título de la Canción</h2>                    <div class="info-group">
+                        <span id="viewArtist">Artista</span>
+                        <div class="meta-mini">
+                            <i class="fas fa-clock"></i> <span id="viewBPM">-</span>
+                            <span class="sep">•</span>
+                            <span id="viewCompas">-</span>
+                        </div>
+                    </div>
+</div>
+                    <button onclick="volverALista()" class="btn-close-viewer" aria-label="Volver a la lista">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <div class="header-row-bottom">
+
+                   <div class="controls-group">
+                        <div class="tone-badge-display" aria-label="Tono actual"><span class="tone-label">Tono</span>
+                            <span id="currentToneDisplay">C</span>
+                        </div>
+                        <div class="nav-mini-group">
+                            <button aria-label="Canción anterior" id="btnPrevSong" onclick="navegarCancion(-1)"><i class="fas fa-chevron-left"></i></button>
+                            <button aria-label="Canción siguiente" id="btnNextSong" onclick="navegarCancion(1)"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                        
+                        <button aria-label="Metrónomo y ambiente" id="btnToggleAudio" aria-expanded="false" aria-controls="audioDock" onclick="toggleAudioRack(event)" class="btn-edit-mini" style="background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.4); color: #7dd3fc; display: flex; align-items: center; justify-content: center; margin-right: 2px;" title="Módulo de Audio">
+                            <i class="fas fa-sliders-h"></i>
+                        </button>
+
+                        <button aria-label="Editar canción" id="btnDirectEdit" onclick="editarCancionActual()" class="btn-edit-mini" style="display:none;">
+                            <i class="fas fa-pen"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="reader-toolbar" aria-label="Opciones de lectura">
+                <button id="readerRehearsal" aria-label="Modo ensayo" class="reader-rehearsal" type="button" onclick="alternarModoEnsayo()" aria-pressed="false" title="Reducir controles y mantener la pantalla encendida"><i class="fas fa-expand" aria-hidden="true"></i><span>Ensayo</span></button>
+                <button id="readerSections" class="reader-chords" type="button" onclick="alternarSeccionesLectura()" aria-controls="songStructure" aria-expanded="false" title="Mostrar u ocultar navegación por secciones"><i class="fas fa-list" aria-hidden="true"></i><span>Secciones</span></button>
+                <span class="reader-size-label" id="readerSizeLabel">Tamaño de letra</span>
+                <span id="drumFitStatus" role="status" hidden></span>
+                <button id="readerLayout" class="reader-chords" type="button" onclick="alternarFormatoLectura()" aria-label="Usar lectura vertical" aria-pressed="false" hidden><i class="fas fa-columns" aria-hidden="true"></i></button>
+                <button id="readerChords" class="reader-chords" type="button" onclick="alternarAcordes()" aria-label="Mostrar acordes" aria-pressed="false" title="Mostrar u ocultar acordes"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                <div class="reader-autoscroll" role="group" aria-label="Desplazamiento automático de letra">
+                    <button id="readerPlay" type="button" onclick="alternarDesplazamientoLetra()" aria-label="Iniciar desplazamiento de letra" aria-pressed="false" title="Avanzar aproximadamente una línea por compás según los BPM">
+                        <i class="fas fa-play" aria-hidden="true"></i><span id="readerPlayLabel">Auto</span>
+                    </button>
+                    <select id="readerScrollSpeed" aria-label="Velocidad de desplazamiento de letra" title="Ajustar velocidad de la letra">
+                        <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+                    </select>
+                </div>
+                <div class="reader-size" role="group" aria-label="Tamaño de letra"><button id="readerSmaller" onclick="cambiarTamanoLectura(-1)" aria-label="Reducir tamaño de letra">A−</button><button id="readerLarger" onclick="cambiarTamanoLectura(1)" aria-label="Aumentar tamaño de letra">A+</button></div>
+            </div>
+            <div class="reader-connection connection-status" data-connection-status role="status">Preparando disponibilidad…</div>
+            <div id="rehearsalEntry" class="rehearsal-entry" hidden>
+                <div class="rehearsal-entry-info"><i class="fas fa-headphones" aria-hidden="true"></i><div><strong>Audio de ensayo</strong><span id="rehearsalSummary" role="status">Audio de ensayo</span></div></div>
+                <div class="rehearsal-entry-actions"><button id="rehearsalUpload" type="button" hidden>Subir MP3 o WAV</button><button id="rehearsalToggle" class="rehearsal-primary" type="button" aria-expanded="false" aria-controls="rehearsalPanel"><i class="fas fa-sliders-h" aria-hidden="true"></i> Ensayar</button></div>
+                <input id="rehearsalFile" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" hidden>
+            </div>
+            <div id="readerToast" class="reader-toast" role="status" hidden></div>
+            <div class="reader-body">
+                <div id="songContent" class="lyrics-container" role="region" aria-label="Letra y anotaciones" tabindex="0"></div>
+                <nav id="songStructure" class="song-structure" aria-label="Estructura de la canción" hidden></nav>
+                <aside id="rehearsalPanel" class="rehearsal-panel" aria-label="Mezclador de ensayo" hidden>
+                    <div class="rehearsal-heading"><div><span class="rehearsal-eyebrow">TU ESPACIO DE ENSAYO</span><h3>Escucha tu instrumento</h3></div><button id="rehearsalClose" type="button" aria-label="Cerrar mezclador"><i class="fas fa-times" aria-hidden="true"></i></button></div>
+                    <p id="rehearsalMessage" class="rehearsal-message" role="status">Prepara tu mezcla y ensaya con la letra a la vista.</p>
+                    <div class="rehearsal-connection"><span><span class="rehearsal-dot"></span> <span id="rehearsalLocation">Prueba local · este Mac</span></span><button id="rehearsalRefresh" type="button">Actualizar</button></div>
+                    <button id="rehearsalPublish" type="button" hidden>Reintentar subida a la nube</button>
+                    <div class="rehearsal-transport"><button id="rehearsalBack" type="button" aria-label="Retroceder diez segundos" disabled>−10 s</button><button id="rehearsalPlay" class="rehearsal-primary" type="button" disabled>Cargar y reproducir</button><button id="rehearsalForward" type="button" aria-label="Adelantar diez segundos" disabled>+10 s</button></div>
+                    <label class="mix-slider-label" for="rehearsalTimeline">Posición de reproducción</label><input id="rehearsalTimeline" type="range" min="0" max="1" step="0.1" value="0" disabled>
+                    <div class="rehearsal-times"><span id="rehearsalElapsed">0:00</span><span id="rehearsalDuration">0:00</span></div>
+                    <label class="rehearsal-preset-label" for="rehearsalPreset">¿Qué quieres ensayar?</label>
+                    <select id="rehearsalPreset" disabled><option value="full">Mezcla completa</option><option value="without:vocals">Cantar · quitar voz original</option><option value="highlight:vocals">Aprender · destacar voz</option><option value="without:drums">Tocar batería · quitar batería</option><option value="highlight:drums">Aprender · destacar batería</option><option value="without:bass">Tocar bajo · quitar bajo</option><option value="highlight:bass">Aprender · destacar bajo</option><option value="without:guitar">Tocar guitarra · quitar guitarra</option><option value="highlight:guitar">Aprender · destacar guitarra</option><option value="without:piano">Tocar teclado · quitar piano</option><option value="highlight:piano">Aprender · destacar piano</option><option value="custom">Mezcla personalizada</option></select>
+                    <fieldset id="rehearsalChannels" class="rehearsal-channels" disabled><legend>Instrumentos</legend></fieldset>
+                    <button id="rehearsalReset" class="rehearsal-reset" type="button" disabled><i class="fas fa-undo" aria-hidden="true"></i> Restablecer mezcla</button>
+                    <p class="rehearsal-footnote">Teclado detecta principalmente piano; pads y sintetizadores pueden quedar en Otros. Las canciones compartidas se reproducen desde la nube.</p>
+                </aside>
+            <div id="audioDock" class="audio-bar-solid">
+                <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px; margin-bottom: 5px;">
+                    <span style="font-size: 11px; font-weight: 700; color: #38bdf8; letter-spacing: 1px; text-transform: uppercase;"><i class="fas fa-wave-square"></i> Herramientas de audio</span>
+                    <button aria-label="Cerrar herramientas de audio" onclick="toggleAudioRack(event)" style="background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 18px; line-height: 1;">&times;</button>
+                </div>
+                <p id="metronomeHelp" class="rhythm-help">4 pulsos por compás · BPM por negra. Subdivisión: 2 clics por pulso.</p>
+                <div class="bar-section left">
+                    <button aria-label="Iniciar metrónomo" aria-pressed="false" id="btnMetronomeDock" class="bar-btn-play" onclick="toggleMetronome()">
+                        <i class="fas fa-play"></i>
+                    </button>
+                    
+                    <div class="bar-inputs">
+                        <label class="metro-field metro-bpm-field"><span>BPM</span><input type="number" aria-label="Pulsos por minuto" min="1" max="400" step="1" id="bpmInput" class="input-compact" value="120" onchange="updateBpm(this.value)"></label>
+                        <label class="metro-field metro-signature-field"><span>Compás</span><span class="metro-select-wrap"><select id="timeSigInput" aria-label="Compás del metrónomo" class="select-compact" onchange="updateTimeSig(this.value)"><option value="2/4">2/4</option><option value="3/4">3/4</option><option value="4/4" selected>4/4</option><option value="6/8">6/8</option><option value="12/8">12/8</option></select><i class="fas fa-chevron-down" aria-hidden="true"></i></span></label>
+                        
+                        
+                        
+                        <div id="tempoLed" class="tempo-led-bar"></div>
+                    </div>
+                    
+                    <div class="vol-toggle-container">
+                        <button class="bar-btn-icon" onclick="toggleVolPopup('metroVolPopup')">
+                            <i class="fas fa-volume-up"></i>
+                        </button>
+                        <div id="metroVolPopup" class="vol-popup">
+                            <input type="range" id="metroVolumeSlider" class="vertical-slider" min="0" max="1" step="0.1" value="1" orient="vertical">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bar-section right">
+                    <div id="padVolPopup" hidden></div>
+
+                    <div id="padCapsule" class="pad-split-capsule">
+                        
+                        <button id="padTriggerBtn" class="pad-text-btn" type="button" aria-pressed="false" onclick="togglePad()"><i class="fas fa-play" aria-hidden="true"></i><span>Activar pad</span></button>
+                        
+                        
+
+                        <div class="pad-select-zone"><i class="fas fa-sliders-h pad-tone-icon" aria-hidden="true"></i><label for="padKeySelect">Cambiar tono</label>
+                            <select aria-label="Cambiar tono del pad" id="padKeySelect" onchange="manualPadChange(this.value)">
+                                <option value="A">A</option>
+                                <option value="Bb">A#</option>
+                                <option value="B">B</option>
+                                <option value="C">C</option>
+                                <option value="Db">C#</option>
+                                <option value="D">D</option>
+                                <option value="Eb">D#</option>
+                                <option value="E">E</option>
+                                <option value="F">F</option>
+                                <option value="Gb">F#</option>
+                                <option value="G">G</option>
+                                <option value="Ab">G#</option>
+                            </select>
+                            <i class="fas fa-chevron-down"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            </div>
+
+            <div class="fab-container" style="position: fixed; bottom: 30px; right: 25px; display: flex; flex-direction: column; gap: 15px; z-index: 200;">
+                <button aria-label="Mostrar u ocultar acordes" id="btnToggleChords" class="fab" onclick="alternarAcordes()" style="width: 55px; height: 55px; border-radius: 20px; background: rgba(30,30,35,0.8); border: 1px solid #333; color: white; font-size: 18px; backdrop-filter: blur(10px);">
+                    <i class="fas fa-eye-slash"></i>
+                </button>
+                <button aria-label="Cambiar tono" id="btnTransposerToggle" class="fab" onclick="toggleTransposer(event)" style="width: 55px; height: 55px; border-radius: 20px; background: rgba(30,30,35,0.8); border: 1px solid #f59e0b; color: #f59e0b; font-size: 18px; backdrop-filter: blur(10px); box-shadow: 0 4px 15px rgba(245, 158, 11, 0.2);">
+                    <i class="fas fa-music"></i>
+                </button>
+            </div>
+
+            <div id="transposerPanel" class="transposer-popup" style="display: none;">
+                <div class="transposer-header">Cambiar Tono</div>
+                <div class="transposer-controls">
+                    <button onclick="transponer(-1)" class="btn-tone"><i class="fas fa-minus"></i></button>
+                    <button onclick="resetTono()" class="btn-tone-reset">Original</button>
+                    <button onclick="transponer(1)" class="btn-tone"><i class="fas fa-plus"></i></button>
+                </div>
+            </div>
+
+
+            </div>
+    </div>
+    <script src="config.js"></script>
+    <script src="services.js"></script>
+    <script src="rhythm.js"></script>
+    <script src="drummer-reader.js"></script>
+    <script src="reader-experience.js"></script>
+    <script src="permissions.js"></script>
+    <script src="audio-engine.js"></script>
+    <script src="rehearsal-cloud-config.js"></script>
+    <script src="offline-audio.js"></script>
+    <script src="rehearsal-mixer.js"></script>
+    <script src="index-app.js"></script>
+    <script src="app-mobile-theme.js"></script>
+    <script src="pad-studio.js"></script>
+    <script src="app-mobile-shell.js"></script>
+    <script src="offline-lyrics.js"></script>
+    <script src="offline-audio-ui.js"></script>
+    <script src="mobile-reader-compact.js"></script>
+    <script src="metro-studio.js"></script>
+    <script src="mobile-music-bar.js"></script>
+    
+    <script src="premium-v21.js"></script>
+    
+    
+<script src="preview-entry.js"></script></body>
+</html>
