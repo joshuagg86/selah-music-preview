@@ -1,3 +1,4 @@
+import {ChurchServices} from './services-client.mjs';
 import {SharedAudioClient} from '../cloud/shared-audio-client.mjs';
 import {audioEndpoint} from './audio-config.mjs';
 import {createCatalogMutations} from './catalog-mutations.mjs';
@@ -25,11 +26,25 @@ else try{
  const app=initializeApp({apiKey:'demo-key',projectId:'demo-selah-staging',authDomain:'demo-selah-staging.firebaseapp.com'},'music-platform-staging');
  const auth=A.getAuth(app);A.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});const functions=F.getFunctions(app,'us-central1');F.connectFunctionsEmulator(functions,'127.0.0.1',5001);
  const adapter=new MusicAccount({auth,observe:A.onAuthStateChanged,call:async(n,d)=>(await F.httpsCallable(functions,n)(d)).data});
- const catalog=new ChurchCatalog(adapter);
+ const catalog=new ChurchCatalog(adapter);const serviceClient=new ChurchServices(adapter);
  const offline=createOfflineBridge({adapter,auth});
  const mutationContext=()=>{const p=adapter.selected,w=workspaceData,u=auth.currentUser;if(!w||!p||!u?.emailVerified||w.uid!==u.uid||w.churchId!==p.churchId)return null;return {uid:u.uid,churchId:p.churchId,role:p.role,offline:w.offline||navigator.onLine===false,epoch,workspaceGeneration,profile:p};};
  const mutationAlive=p=>epoch===p.epoch&&workspaceGeneration===p.workspaceGeneration&&auth.currentUser?.uid===p.uid&&adapter.selected===p.profile&&navigator.onLine!==false;
  const mutations=createCatalogMutations({catalog,context:mutationContext,isAlive:mutationAlive});
+ let serviceBusy=false;
+ window.selahWorkspaceServices=async(action,request={})=>{
+ const ctx=mutationContext();if(!ctx||ctx.offline||!mutationAlive(ctx))throw Error('Servicios disponibles en línea');
+ if(action!=='list'&&!['owner','editor'].includes(ctx.role))throw Error('No tienes permiso para editar servicios');
+ if(serviceBusy)throw Error('Hay una sincronización en curso');
+ serviceBusy=true;let committed=false;try{
+ if(action==='save'){await serviceClient.save(request.service,request.id??null,request.revision??null);committed=true;}
+ else if(action==='delete'){await serviceClient.remove(request.id,request.revision);committed=true;}
+ else if(action!=='list')throw Error('Operación inválida');
+ if(!mutationAlive(ctx))throw Error('La sesión cambió');
+ const data=await serviceClient.list();if(!mutationAlive(ctx))throw Error('La sesión cambió');
+ return {...data,committed};
+ }catch(e){if(committed&&mutationAlive(ctx))return {committed:true,refreshError:e.message};throw e;}finally{serviceBusy=false;}
+ };
  const audioConfigured=local&&!!audioEndpoint;
  window.selahWorkspaceAudio=async(action,request={})=>{
  const ctx=mutationContext();if(!audioConfigured||!ctx||ctx.offline||!mutationAlive(ctx))throw Error('Audio compartido no disponible sin conexión');
