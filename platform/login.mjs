@@ -50,7 +50,7 @@ else try{
  else if(action==='delete'){await serviceClient.remove(request.id,request.revision);committed=true;}
  else if(action!=='list')throw Error('Operación inválida');
  if(!mutationAlive(ctx))throw Error('La sesión cambió');
- const data=await serviceClient.list();if(!mutationAlive(ctx))throw Error('La sesión cambió');
+ const data=await serviceClient.list();if(!mutationAlive(ctx))throw Error('La sesión cambió');try{await offline.updateServices(data);}catch{}if(!mutationAlive(ctx))throw Error('La sesión cambió');
  return {...data,committed};
  }catch(e){if(committed&&mutationAlive(ctx))return {committed:true,refreshError:e.message};throw e;}finally{serviceBusy=false;}
  };
@@ -81,7 +81,7 @@ else try{
  workspaceData={...workspaceData,songs:result.songs};
  // Remove stale offline authorization before renewing after a write.
  offline.invalidate();
- try{await saveSnapshot(ctx.uid,ctx.churchId,result.rows);if(mutationAlive(ctx)&&offline.configured)await offline.renew(result.rows);}catch{}
+ try{await saveSnapshot(ctx.uid,ctx.churchId,result.rows);if(mutationAlive(ctx)&&offline.configured){let serviceData;try{serviceData=await serviceClient.list();}catch{}if(mutationAlive(ctx))await offline.renew(result.rows,serviceData);}}catch{}
  if(!mutationAlive(ctx))throw Error('La sesión cambió');
  offlineButton();
  return {committed:true,songs:result.songs,result:result.result};
@@ -91,7 +91,7 @@ else try{
  function offlineButton(){const b=$('offlineOpen');b.hidden=!offline.configured;b.disabled=navigator.onLine!==false||!offline.hasLocal()||!auth.currentUser?.emailVerified;}
  async function showOffline(){
    const n=++epoch;closeWorkspace();catalog.clear();$('profile').replaceChildren();$('profile').hidden=true;
-   try{const p=await offline.open();if(n!==epoch)return;offlineView=true;offerWorkspace({uid:p.scope.uid,churchId:p.scope.churchId,churchName:p.churchName,name:auth.currentUser.displayName||auth.currentUser.email,role:'musician',instruments:p.instruments,offline:true,expiresAt:p.expiresAt,songs:p.songs});$('login').hidden=true;$('account').hidden=false;$('profile').hidden=false;field('Iglesia',p.churchName);field('Modo','Sin conexión · solo lectura');field('Vigencia',new Date(p.expiresAt).toLocaleString('es-MX'));for(const song of p.songs){const d=document.createElement('details'),t=document.createElement('summary'),body=document.createElement('pre');t.textContent=song.title+(song.artist?' · '+song.artist:'');body.textContent=[song.key,song.bpm?'BPM '+song.bpm:'',song.meter].filter(Boolean).join(' · ')+'\n\n'+song.chordPro;body.style.whiteSpace='pre-wrap';d.append(t,body);$('profile').append(d);}$('choose').disabled=true;$('church').disabled=true;status('Licencia offline válida. '+p.songs.length+' canciones disponibles.');}catch(e){if(n===epoch){offlineView=false;status(e.message);}}
+   try{const p=await offline.open();if(n!==epoch)return;offlineView=true;offerWorkspace({uid:p.scope.uid,churchId:p.scope.churchId,churchName:p.churchName,name:auth.currentUser.displayName||auth.currentUser.email,role:'musician',instruments:p.instruments,offline:true,expiresAt:p.expiresAt,songs:p.songs,services:p.services,servicesSavedAt:p.servicesSavedAt});$('login').hidden=true;$('account').hidden=false;$('profile').hidden=false;field('Iglesia',p.churchName);field('Modo','Sin conexión · solo lectura');field('Vigencia',new Date(p.expiresAt).toLocaleString('es-MX'));for(const song of p.songs){const d=document.createElement('details'),t=document.createElement('summary'),body=document.createElement('pre');t.textContent=song.title+(song.artist?' · '+song.artist:'');body.textContent=[song.key,song.bpm?'BPM '+song.bpm:'',song.meter].filter(Boolean).join(' · ')+'\n\n'+song.chordPro;body.style.whiteSpace='pre-wrap';d.append(t,body);$('profile').append(d);}$('choose').disabled=true;$('church').disabled=true;status('Licencia offline válida. '+p.songs.length+' canciones disponibles.');}catch(e){if(n===epoch){offlineView=false;status(e.message);}}
  }
  $('offlineOpen').onclick=showOffline;window.addEventListener('offline',()=>{closeWorkspace();offlineButton();if(offline.configured&&offline.hasLocal())void showOffline();});window.addEventListener('online',()=>{offlineButton();if(offlineView){closeWorkspace();$('profile').replaceChildren();$('profile').hidden=true;location.reload();}});function lockOffline(message){closeWorkspace();$('profile').replaceChildren();$('profile').hidden=true;offlineView=false;status(message);}
  let validating=false;
@@ -107,7 +107,7 @@ else try{
  const p=adapter.selected,uid=auth.currentUser.uid,canEdit=['owner','editor'].includes(p.role);
  const alive=()=>n===epoch&&auth.currentUser?.uid===uid&&adapter.selected===p;
  async function draw(){closeWorkspace();holder.replaceChildren();const h=document.createElement('h2');h.textContent='Biblioteca de tu iglesia';holder.append(h);const msg=document.createElement('p');msg.textContent='Sincronizando repertorio…';holder.append(msg);
- try{const songs=await collectCatalog(catalog);if(!alive())return;offerWorkspace({uid,churchId:p.churchId,churchName:p.name,name:p.displayName,role:p.role,instruments:p.instruments,offline:false,songs});try{await saveSnapshot(uid,p.churchId,songs);if(!alive())return;msg.textContent=songs.length+' canciones · copia local actualizada';if(offline.configured&&navigator.onLine!==false){try{const lease=await offline.renew(songs);if(!alive())return;msg.textContent+=' · Licencia offline hasta '+new Date(lease.expiresAt).toLocaleString('es-MX');}catch(e){if(!alive())return;msg.textContent+=' · Licencia offline no renovada: '+e.message;}}else msg.textContent+=' · Acceso offline aún no configurado';offlineButton();}catch{msg.textContent=songs.length+' canciones · no se pudo guardar copia local';}
+ try{const songs=await collectCatalog(catalog);if(!alive())return;offerWorkspace({uid,churchId:p.churchId,churchName:p.name,name:p.displayName,role:p.role,instruments:p.instruments,offline:false,songs});try{await saveSnapshot(uid,p.churchId,songs);if(!alive())return;msg.textContent=songs.length+' canciones · copia local actualizada';if(offline.configured&&navigator.onLine!==false){try{let serviceData;try{serviceData=await serviceClient.list();}catch{}if(!alive())return;const lease=await offline.renew(songs,serviceData);if(!alive())return;msg.textContent+=' · Licencia offline hasta '+new Date(lease.expiresAt).toLocaleString('es-MX');}catch(e){if(!alive())return;msg.textContent+=' · Licencia offline no renovada: '+e.message;}}else msg.textContent+=' · Acceso offline aún no configurado';offlineButton();}catch{msg.textContent=songs.length+' canciones · no se pudo guardar copia local';}
  const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;};
  function edit(song){if(!alive())return;songEditor(holder,{song,save:async(data,id,revision)=>{if(!alive())throw Error('La sesión cambió');await catalog.save(data,id,revision);if(alive())await draw();},cancel:draw});}
  if(canEdit)holder.append(button('Nueva canción',()=>edit(null)));
