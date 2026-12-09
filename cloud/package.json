@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check worker.mjs && node --check shared-audio-client.mjs"
+    "check": "node --check audio-worker.mjs && node --check platform-authority.mjs && node --check shared-audio-client.mjs",
+    "test": "node --test audio.test.mjs"
   },
   "dependencies": {
     "jose": "^6.0.0"
