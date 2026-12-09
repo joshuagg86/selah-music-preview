@@ -1,13 +1,14 @@
-# Staging deployment — disabled by default
+# SELAH Music audio staging — disabled by default
 
-Do not deploy against the Alabanza production Firebase project. Create an isolated Firebase project for new multi-tenant accounts, D1 database and private R2 bucket only after explicit owner approval. R2 requires a billing profile and may bill overages. Do not activate a subscription automatically.
+Use ONLY audio-worker.mjs, audio-schema.sql and wrangler.audio.example.toml. The old worker.mjs/schema.sql/account-client.mjs are superseded prototypes; do not deploy them. SELAH Platform is the sole identity, church, membership, catalog and subscription authority. The Worker forwards the bearer token to churchProfileV1 and listSongsV1; production authorization requires those functions to enforce verified identity, active entitlement and membership on every request. No D1 account or billing tables are needed.
 
-1. Install dependencies with npm install and run npm run check.
-2. Copy wrangler.example.toml to wrangler.toml; replace the project and database placeholders. Keep Workers Free unless explicitly approved otherwise.
-3. Apply schema.sql only to the isolated database.
-4. Provision a test church and test Firebase UID through a trusted operator, not through client-provided roles. Register a test song.
-5. Deploy Worker only after approval. Test unauthenticated access, cross-church access, musician upload denial, mismatched checksum, incomplete commit, quota and concurrent uploads before wiring the UI.
-6. Real publication must be automatic after verified compression, with visible upload progress and pending/retry state. Retain local copy when upload fails. No manual publish button.
-7. Never expose R2 access keys or service credentials in GitHub Pages. No migration or write access to the existing Alabanza library.
+## Local integration
+1. Run the existing SELAH Platform Firebase emulators. Serve the preview on localhost:8080.
+2. Copy wrangler.audio.example.toml locally, configure the local D1 binding and apply audio-schema.sql in local mode. Use Wrangler local R2 simulation, no remote bindings, no deploy.
+3. Set ENABLE_AUDIO=true only locally and start the local Worker. Set platform/audio-config.mjs to the loopback Worker URL in the local checkout. Do not publish that configuration. The public preview remains disabled.
+4. Sign in with a verified owner/editor and authorized Music entitlement; open a real emulator catalog song, import aligned audio tracks, select compression. Successful compression and decoding automatically save a local pending copy and attempt publication. Musicians can query and download the active version, with checksum validation, then save for offline use.
+5. Test cross-tenant access, expired/suspended membership, musicians denied upload, stale version, failed upload, quota, cleanup, checksum, reconnect and cold start before deployment. Test a separate browser profile for each musician.
+6. Quotas here are conservative **staging test values** (100 MiB per church, 512 MiB global), not final commercial limits. Reservations include unpublished and retired data until cleanup. This is not a billing cap.
 
-Outstanding before production: staging object expiry/cleanup, request-rate limits, bounded upload body handling, membership lifecycle and invitation management, revocation handling, atomic concurrent commit tests, actual browser/device tests. Existing quota triggers are storage reservations, not a comprehensive spending cap. No billing guarantee.
+## Boundaries
+No Cloudflare account/bucket/database provisioned, no paid service activated, no production deployment. The real Firebase functions, local Worker and R2/D1 integration are not end-to-end tested. Current authorization scans paginated catalog per request; replace with a dedicated server-authorized song access callable before scale. No automatic deletion of active audio on song deletion or subscription expiry yet; do not promise retention/cleanup for those cases. Retry is offered after failed upload, not background synchronization. Pending uploads are local and scoped; closing the player may interrupt the request. Browser offline access requires signed lease. Review concurrency, in-flight upload cleanup, platform revocation, request limits, and storage accounting before production.
