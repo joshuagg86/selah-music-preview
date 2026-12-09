@@ -10,13 +10,10 @@ export async function authorizePlatform(req,env,churchId,songId,write=false){
  if(!(emulator||official)||base.username||base.password||base.search||base.hash)throw Object.assign(Error('Platform configuration invalid'),{status:503});
  const call=async(name,data)=>{
  const response=await fetch(base.href.replace(/\/$/,'')+'/'+name,{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({data}),signal:AbortSignal.timeout(15000)});
- const x=await response.json().catch(()=>null);if(!response.ok||x?.error||!x?.result)throw Object.assign(Error('Platform authorization failed'),{status:response.status===401?401:response.status===403||x?.error?.status==='PERMISSION_DENIED'?403:503});return x.result;
+ const x=await response.json().catch(()=>null);if(!response.ok||x?.error||!x?.result)throw Object.assign(Error('Platform authorization failed'),{status:response.status===401?401:response.status===404||x?.error?.status==='NOT_FOUND'?404:response.status===403||x?.error?.status==='PERMISSION_DENIED'?403:503});return x.result;
  };
- const p=await call('churchProfileV1',{churchId});
- if(p.churchId!==churchId||p.music!==true||!['owner','editor','musician'].includes(p.role)||(write&&!['owner','editor'].includes(p.role)))throw Object.assign(Error('Access denied'),{status:403});
- // The callable verifies the bearer token. Parse the subject only AFTER successful server authorization.
- let uid;try{uid=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;}catch{}
- if(typeof uid!=='string'||!uid||uid.length>128)throw Object.assign(Error('Invalid identity'),{status:401});
- if(songId){let cursor=null,found=false;const seen=new Set();do{const r=await call('listSongsV1',{churchId,cursor});if(!Array.isArray(r.songs))throw Object.assign(Error('Invalid catalog response'),{status:503});if(r.songs.some(s=>s.id===songId)){found=true;break;}cursor=r.cursor??null;if(cursor!==null){if(typeof cursor!=='string'||seen.has(cursor)||seen.size>=100)throw Object.assign(Error('Catalog pagination unavailable'),{status:503});seen.add(cursor);}}while(cursor!==null);if(!found)throw Object.assign(Error('Song not found'),{status:404});}
- return {uid,role:p.role};
+ const p=await call('audioAccessV1',{churchId,songId:songId??null,write});
+ if(p.churchId!==churchId||p.songId!==(songId??null)||p.music!==true||p.write!==write||!['owner','editor','musician'].includes(p.role)||(write&&!['owner','editor'].includes(p.role)))throw Object.assign(Error('Access denied'),{status:403});
+ if(typeof p.uid!=='string'||!p.uid||p.uid.length>128)throw Object.assign(Error('Invalid identity'),{status:401});
+ return {uid:p.uid,role:p.role};
 }
