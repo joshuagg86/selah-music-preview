@@ -30,13 +30,13 @@ else try{
  const mutationContext=()=>{const p=adapter.selected,w=workspaceData,u=auth.currentUser;if(!w||!p||!u?.emailVerified||w.uid!==u.uid||w.churchId!==p.churchId)return null;return {uid:u.uid,churchId:p.churchId,role:p.role,offline:w.offline||navigator.onLine===false,epoch,workspaceGeneration,profile:p};};
  const mutationAlive=p=>epoch===p.epoch&&workspaceGeneration===p.workspaceGeneration&&auth.currentUser?.uid===p.uid&&adapter.selected===p.profile&&navigator.onLine!==false;
  const mutations=createCatalogMutations({catalog,context:mutationContext,isAlive:mutationAlive});
- const audioClient=local&&audioEndpoint?new SharedAudioClient({base:audioEndpoint,token:async()=>{const u=auth.currentUser;if(!u?.emailVerified)throw Error('Inicia sesión');return u.getIdToken();}}):null;
+ const audioConfigured=local&&!!audioEndpoint;
  window.selahWorkspaceAudio=async(action,request={})=>{
- const ctx=mutationContext();if(!audioClient||!ctx||ctx.offline||!mutationAlive(ctx))throw Error('Audio compartido no disponible sin conexión');
+ const ctx=mutationContext();if(!audioConfigured||!ctx||ctx.offline||!mutationAlive(ctx))throw Error('Audio compartido no disponible sin conexión');
  const write=action==='publish';
  if(write&&!['owner','editor'].includes(ctx.role))throw Error('No tienes permiso para importar pistas');
  const signal=request.signal,guard=()=>{signal?.throwIfAborted();if(!mutationAlive(ctx))throw Error('La sesión cambió');};
- guard();let result;
+ guard();const user=auth.currentUser;const audioClient=new SharedAudioClient({base:audioEndpoint,token:async()=>{guard();if(auth.currentUser!==user||!user.emailVerified)throw Error('La sesión cambió');const token=await user.getIdToken();guard();return token;}});let result;
  if(action==='storage')result=await audioClient.storage(ctx.churchId);
  else{const id=request.songId;if(!workspaceData.songs.some(s=>s.uid===id))throw Error('Canción fuera del catálogo');
  if(action==='manifest')result=await audioClient.manifest(ctx.churchId,id);
