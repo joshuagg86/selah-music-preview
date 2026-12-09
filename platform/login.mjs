@@ -1,3 +1,5 @@
+import {SharedAudioClient} from '../cloud/shared-audio-client.mjs';
+import {audioEndpoint} from './audio-config.mjs';
 import {createCatalogMutations} from './catalog-mutations.mjs';
 import {mapPlatformCatalog} from './catalog-reader.mjs';
 import {createOfflineBridge} from './offline-bridge.mjs';
@@ -9,7 +11,7 @@ const $=id=>document.getElementById(id),status=s=>{$('status').textContent=s};
 const local=['localhost','127.0.0.1'].includes(location.hostname);
 let workspaceData=null,workspaceGeneration=0;
 function closeWorkspace(){workspaceGeneration++;workspaceData=null;const frame=$('workspaceFrame');try{frame.contentWindow?.selahWorkspaceLock?.('Sesión cerrada');}catch{}$('workspace').hidden=true;$('workspaceOpen').hidden=true;}
-function offerWorkspace(data){workspaceGeneration++;workspaceData={...data,songs:mapPlatformCatalog(data.songs)};$('workspaceOpen').hidden=false;}
+function offerWorkspace(data){workspaceGeneration++;workspaceData={...data,audioEnabled:local&&!!audioEndpoint,songs:mapPlatformCatalog(data.songs)};$('workspaceOpen').hidden=false;}
 function mountWorkspace(){if(!workspaceData)return;const frame=$('workspaceFrame');$('workspace').hidden=false;if(frame.contentWindow?.selahWorkspaceMount)frame.contentWindow.selahWorkspaceMount(workspaceData);else{frame.onload=()=>{if(workspaceData)frame.contentWindow?.selahWorkspaceMount?.(workspaceData);};frame.src='../platform-workspace.html';} $('workspace').scrollIntoView({block:'start'});}
 $('workspaceOpen').onclick=mountWorkspace;
 $('workspaceClose').onclick=()=>{try{$('workspaceFrame').contentWindow?.selahWorkspaceLock?.('Vuelve a abrir el catálogo.');}catch{}$('workspace').hidden=true;};
@@ -28,6 +30,22 @@ else try{
  const mutationContext=()=>{const p=adapter.selected,w=workspaceData,u=auth.currentUser;if(!w||!p||!u?.emailVerified||w.uid!==u.uid||w.churchId!==p.churchId)return null;return {uid:u.uid,churchId:p.churchId,role:p.role,offline:w.offline||navigator.onLine===false,epoch,workspaceGeneration,profile:p};};
  const mutationAlive=p=>epoch===p.epoch&&workspaceGeneration===p.workspaceGeneration&&auth.currentUser?.uid===p.uid&&adapter.selected===p.profile&&navigator.onLine!==false;
  const mutations=createCatalogMutations({catalog,context:mutationContext,isAlive:mutationAlive});
+ const audioClient=local&&audioEndpoint?new SharedAudioClient({base:audioEndpoint,token:async()=>{const u=auth.currentUser;if(!u?.emailVerified)throw Error('Inicia sesión');return u.getIdToken();}}):null;
+ window.selahWorkspaceAudio=async(action,request={})=>{
+ const ctx=mutationContext();if(!audioClient||!ctx||ctx.offline||!mutationAlive(ctx))throw Error('Audio compartido no disponible sin conexión');
+ const write=action==='publish';
+ if(write&&!['owner','editor'].includes(ctx.role))throw Error('No tienes permiso para importar pistas');
+ const signal=request.signal,guard=()=>{signal?.throwIfAborted();if(!mutationAlive(ctx))throw Error('La sesión cambió');};
+ guard();let result;
+ if(action==='storage')result=await audioClient.storage(ctx.churchId);
+ else{const id=request.songId;if(!workspaceData.songs.some(s=>s.uid===id))throw Error('Canción fuera del catálogo');
+ if(action==='manifest')result=await audioClient.manifest(ctx.churchId,id);
+ else if(action==='publish')result=await audioClient.publish(ctx.churchId,id,request.files,request.names,{signal,onProgress:(i,n)=>{guard();request.onProgress?.(i,n);}});
+ else if(action==='download')result=await audioClient.download(ctx.churchId,id,{signal,onProgress:(i,n)=>{guard();request.onProgress?.(i,n);}});
+ else throw Error('Operación inválida');}
+ guard();return result;
+ };
+
  window.selahWorkspaceMutate=async(action,request)=>{
  const ctx=mutationContext();if(!ctx)throw Error('La sesión cambió');
  // Check current account authorization again before any write; callable enforces server-side role and revision.
