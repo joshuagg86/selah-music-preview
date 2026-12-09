@@ -40,6 +40,17 @@ else try{
  throw Error('FCM todavía no está configurado');
  };
 
+ 
+ window.selahWorkspaceTeam=async(action,data={})=>{
+ const ctx=mutationContext();if(!ctx||ctx.offline||!mutationAlive(ctx))throw Error('Equipo disponible en línea');
+ if(action!=='roster'&&ctx.role!=='owner')throw Error('Solo el propietario puede administrar integrantes');
+ const request=async(name,args={})=>{if(!mutationAlive(ctx))throw Error('La sesión cambió');const x=await adapter.request(name,{...args,churchId:ctx.churchId});if(!mutationAlive(ctx))throw Error('La sesión cambió');return x;};
+ if(action==='roster'){let cursor=null;const members=[],seen=new Set();do{const x=await request('listServiceTeamV1',{cursor});if(x.churchId!==ctx.churchId||!Array.isArray(x.members))throw Error('Respuesta inválida');members.push(...x.members);cursor=x.cursor??null;if(cursor!==null){if(typeof cursor!=='string'||seen.has(cursor)||seen.size>=100)throw Error('Paginación inválida');seen.add(cursor);}}while(cursor!==null);return members;}
+ if(action==='list')return (await request('listMembersV1')).members;
+ if(action==='invite')return request('inviteMemberV1',{email:data.email,role:data.role,instruments:data.instruments});
+ if(action==='update')return request('updateMemberV1',{uid:data.uid,role:data.role,instruments:data.instruments,active:data.active});
+ throw Error('Operación inválida');
+ };
  let serviceBusy=false;
  window.selahWorkspaceServices=async(action,request={})=>{
  const ctx=mutationContext();if(!ctx||ctx.offline||!mutationAlive(ctx))throw Error('Servicios disponibles en línea');
