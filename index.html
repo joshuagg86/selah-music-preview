@@ -1059,4 +1059,37 @@ function applyPdfImport(){
 }
 
 try{const saved=localStorage.getItem('selah-preview-instrument');if(instruments.includes(saved))instrument=saved;}catch{}showChords=!['Voz','Batería'].includes(instrument);layout=showChords?'compact':'full';syncReadPref();render();updateProfileInstrument();if(!authState)showAuth();resumeFirebaseV76().catch(e=>toast('No se pudo recuperar la sesión: '+e.message));window.addEventListener('online',()=>{if(offlineReadV80){void reconnectOfflineV80();return;}if(churchCatalogV72){void flushPrivateV76();schedulePlanningV76();}});if('serviceWorker' in navigator&&!window.Capacitor?.isNativePlatform?.())navigator.serviceWorker.register('music-offline-sw.js').catch(e=>console.warn(e));window.SelahNativeReady=()=>true;window.SelahNativeSafeToUpdate=nativeSafeV81;window.dispatchEvent(new Event('selah-safe-update'));
+
+/* V43: central billing status for verified existing ICEGH memberships.
+   No catalog migration and no changes to legacy/offline permissions. */
+let centralSubscriptionV43={uid:null,at:0,pending:false,result:null,failed:false};
+function paintCentralSubscriptionV43(){
+ const main=document.querySelector('main'),header=main?.querySelector('header');
+ if(!header)return;
+ let el=document.getElementById('centralSubscriptionV43');
+ if(!el){el=document.createElement('div');el.id='centralSubscriptionV43';el.setAttribute('role','status');el.style.cssText='margin:0 0 14px;padding:10px 14px;border:1px solid #2d506d;border-radius:12px;background:#122a43;color:#c8e7fa;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap';header.after(el);}
+ const eligible=legacyMode&&legacyUser&&verifiedChurchV70?.id==='icegh';
+ el.hidden=!eligible||!['Biblioteca','Equipo','Inicio'].includes(page);if(el.hidden)return;
+ const p=centralSubscriptionV43.result;
+ const label=offlineReadV80||!navigator.onLine?'Sin conexión · acceso local conservado':centralSubscriptionV43.pending?'Consultando suscripción…':centralSubscriptionV43.failed?'Suscripción no disponible · acceso actual conservado':p?.music?'Suscripción Music activa':p?'Suscripción Music pendiente · acceso actual conservado':'Conectando con SELAH Platform…';
+ const span=document.createElement('span');span.textContent='ICEGH · '+label;el.replaceChildren(span);
+ if(verifiedChurchV70.role==='owner'){const a=document.createElement('a');a.href='https://selah-platform.web.app/iglesia-central.html?v=43';a.target='_blank';a.rel='noopener noreferrer';a.textContent='Administrar suscripción';a.style.color='#84dfff';el.append(a);}
+}
+async function refreshCentralSubscriptionV43(){
+ const u=legacyUser;
+ if(!legacyMode||!u||verifiedChurchV70?.id!=='icegh'){centralSubscriptionV43={uid:null,at:0,pending:false,result:null,failed:false};paintCentralSubscriptionV43();return;}
+ if(centralSubscriptionV43.uid!==u.uid)centralSubscriptionV43={uid:u.uid,at:0,pending:false,result:null,failed:false};
+ const state=centralSubscriptionV43;
+ paintCentralSubscriptionV43();
+ if(offlineReadV80||!navigator.onLine||state.pending||Date.now()-state.at<300000)return;
+ state.pending=true;state.at=Date.now();paintCentralSubscriptionV43();
+ try{const token=await u.getIdToken();const response=await fetch('https://pkwiklslewgzcyiiyjek.supabase.co/functions/v1/selah-platform',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'legacyMusicProfileV1'}),signal:AbortSignal.timeout(15000)});
+ const body=await response.json();if(!response.ok||body.result?.churchId!=='icegh'||typeof body.result.music!=='boolean')throw Error('Consulta no disponible');
+ if(legacyUser?.uid!==u.uid||centralSubscriptionV43!==state)return;state.result=body.result;state.failed=false;
+ }catch{if(centralSubscriptionV43===state){state.result=null;state.failed=true;}}
+ finally{state.pending=false;paintCentralSubscriptionV43();}
+}
+setInterval(()=>{void refreshCentralSubscriptionV43();},5000);
+window.addEventListener('online',()=>{centralSubscriptionV43.at=0;void refreshCentralSubscriptionV43();});
+void refreshCentralSubscriptionV43();
 </script></body></html>
