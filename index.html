@@ -1069,7 +1069,7 @@ function paintCentralSubscriptionV43(){
  let el=document.getElementById('centralSubscriptionV43');
  if(!el){el=document.createElement('div');el.id='centralSubscriptionV43';el.setAttribute('role','status');el.style.cssText='margin:0 0 14px;padding:10px 14px;border:1px solid #2d506d;border-radius:12px;background:#122a43;color:#c8e7fa;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap';header.after(el);}
  const eligible=legacyMode&&legacyUser&&verifiedChurchV70?.id==='icegh';
- el.hidden=!eligible||!['Biblioteca','Equipo','Inicio'].includes(page);if(el.hidden)return;
+ el.hidden=!eligible||!['Biblioteca','Equipo','Inicio'].includes(page);el.style.display=el.hidden?'none':'flex';if(el.hidden)return;
  const p=centralSubscriptionV43.result;
  const label=offlineReadV80||!navigator.onLine?'Sin conexión · acceso local conservado':centralSubscriptionV43.pending?'Consultando suscripción…':centralSubscriptionV43.failed?'Suscripción no disponible · acceso actual conservado':p?.music?'Suscripción Music activa':p?'Suscripción Music pendiente · acceso actual conservado':'Conectando con SELAH Platform…';
  const span=document.createElement('span');span.textContent='ICEGH · '+label;el.replaceChildren(span);
