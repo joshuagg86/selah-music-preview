@@ -1,4 +1,4 @@
-const CACHE='selah-shell-v89';
+const CACHE='selah-shell-v90';
 const urls=['index.html','rehearsal-engine.js?v=19','rehearsal-compression.js?v=45','assets/music-horizontal-v2.svg','assets/music-square-v3.svg','https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js','https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js'].map(x=>new URL(x,self.registration.scope).href);
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await Promise.all(urls.map(async u=>{const r=await fetch(u,{cache:'reload',mode:'cors'});if(!r.ok)throw Error(u);await c.put(u,r);}));await self.skipWaiting();})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('selah-shell-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
