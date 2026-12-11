@@ -721,9 +721,9 @@ function compactReaderHeader(top){
   if(noteButton){noteButton.textContent=personalEditV52?'✓':'✎';noteButton.title='Mis notas';noteButton.setAttribute('aria-label','Mis notas');}
   const songNav=nav||document.createElement('div');if(!nav){songNav.className='v20-nav service-reader-nav';for(const [delta,label] of [[-1,'Anterior'],[1,'Siguiente']]){const b=document.createElement('button');b.textContent=label;b.disabled=!songs[selected+delta];b.onclick=()=>stepLibraryReaderV89(delta);songNav.append(b);}}for(const [i,b] of [...songNav.querySelectorAll('button')].entries()){b.setAttribute('aria-label',i===0?'Canción anterior':'Canción siguiente');b.title=b.getAttribute('aria-label');}tools.replaceChildren(toneButton,songNav,auto);if(noteButton)tools.append(noteButton);tools.append(details,fit,primary);
   const pair=document.createElement('div');pair.className='reader-note-pair-v89';
-  if(chords){chords.textContent=showChords?'Ocultar acordes':'Mostrar acordes';pair.append(chords);}
+  if(chords){chords.textContent=showChords?'Ocultar acordes':'Mostrar acordes';options.append(chords);}
   transpose.textContent='Transponer';pair.append(transpose);options.append(pair);
-  const visibility=document.createElement('button');visibility.textContent=readPref().hideNotesV89?'Mostrar notas':'Ocultar notas';visibility.onclick=()=>{updateReadPref({hideNotesV89:!readPref().hideNotesV89});reader();};options.append(visibility);
+  const visibility=document.createElement('button');visibility.textContent=readPref().hideNotesV89?'Mostrar notas':'Ocultar notas';visibility.onclick=()=>{updateReadPref({hideNotesV89:!readPref().hideNotesV89});reader();};pair.prepend(visibility);
  }
  controls.remove();top.prepend(bar,tools);top.append(transport);
 }
